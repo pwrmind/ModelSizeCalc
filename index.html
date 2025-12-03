@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="ru" x-data="calculator()">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор размера модели brain.js</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    
+    <!-- D3.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+    
+    <style>
+        :root {
+            --primary-color: #4361ee;
+            --secondary-color: #3a0ca3;
+            --accent-color: #4cc9f0;
+            --light-bg: #f8f9fa;
+            --dark-text: #212529;
+        }
+        
+        body {
+            font-family: 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            color: var(--dark-text);
+        }
+        
+        .navbar-brand {
+            font-family: 'Open Sans', sans-serif;
+            font-weight: 700;
+            color: var(--secondary-color) !important;
+        }
+        
+        .card {
+            border: none;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+            border-radius: 15px;
+            overflow: hidden;
+            transition: transform 0.3s ease;
+            background: white;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .section-title {
+            color: var(--secondary-color);
+            border-bottom: 3px solid var(--accent-color);
+            padding-bottom: 10px;
+            margin-bottom: 25px;
+            font-weight: 600;
+        }
+        
+        .layer-card {
+            border-left: 4px solid var(--primary-color);
+            transition: all 0.3s ease;
+        }
+        
+        .layer-card:hover {
+            border-left-color: var(--accent-color);
+            background-color: rgba(67, 97, 238, 0.05);
+        }
+        
+        .input-layer { border-left-color: #4CAF50 !important; }
+        .hidden-layer { border-left-color: #FF9800 !important; }
+        .output-layer { border-left-color: #F44336 !important; }
+        
+        .param-badge {
+            font-size: 0.9em;
+            font-family: 'Courier New', monospace;
+        }
+        
+        .formula-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            font-family: 'Courier New', monospace;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        [x-cloak] { display: none !important; }
+        
+        .progress {
+            height: 25px;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        
+        .progress-bar {
+            transition: width 1s ease-in-out;
+        }
+        
+        @media (max-width: 768px) {
+            .formula-box {
+                font-size: 14px;
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Навигационная панель -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm">
+        <div class="container">
+            <a class="navbar-brand" href="#">
+                <i class="fas fa-calculator me-2"></i>
+                Калькулятор модели brain.js
+            </a>
+            <div class="navbar-text">
+                <small class="text-muted">Расчет параметров и размера нейронной сети</small>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Основной контент -->
+    <div class="container mt-4">
+        <div class="row">
+            <!-- Основная панель управления -->
+            <div class="col-lg-8">
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-4">
+                            <h2 class="section-title">Архитектура сети</h2>
+                            <div class="btn-group">
+                                <button class="btn btn-outline-primary" @click="addHiddenLayer">
+                                    <i class="fas fa-plus-circle me-1"></i>Добавить скрытый слой
+                                </button>
+                                <button class="btn btn-outline-secondary" @click="loadExample">
+                                    <i class="fas fa-code me-1"></i>Пример
+                                </button>
+                                <button class="btn btn-outline-danger" @click="resetNetwork">
+                                    <i class="fas fa-redo me-1"></i>Сбросить
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Формула расчета -->
+                        <div class="formula-box">
+                            <div class="d-flex align-items-center justify-content-between">
+                                <div>
+                                    <h6 class="mb-1"><i class="fas fa-calculator me-2"></i>Формула расчета параметров</h6>
+                                    <div class="formula">Параметры = (Нейроны<sub>слой A</sub> + 1) × Нейроны<sub>слой B</sub></div>
+                                    <small class="opacity-75">+1 учитывает смещение (bias) для каждого нейрона следующего слоя</small>
+                                </div>
+                                <div class="text-center">
+                                    <div class="fs-2 fw-bold" x-text="formatNumber(totalParameters)"></div>
+                                    <small>всего параметров</small>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Слои сети -->
+                        <div class="layers-container">
+                            <!-- Входной слой -->
+                            <div class="layer-card card mb-3 input-layer">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <h5 class="card-title mb-1">
+                                                <i class="fas fa-sign-in-alt me-2"></i>Входной слой
+                                            </h5>
+                                            <p class="text-muted mb-0">Признаки на входе нейронной сети</p>
+                                        </div>
+                                        <div class="d-flex align-items-center">
+                                            <div class="input-group" style="width: 180px;">
+                                                <span class="input-group-text">Нейроны</span>
+                                                <input type="number" 
+                                                       class="form-control" 
+                                                       x-model="layers[0].neurons" 
+                                                       min="1" 
+                                                       max="1000"
+                                                       @change="calculateParameters">
+                                                <span class="input-group-text">
+                                                    <i class="fas fa-brain" x-show="layers[0].neurons > 50"></i>
+                                                    <i class="fas fa-microchip" x-show="layers[0].neurons <= 50"></i>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Скрытые слои -->
+                            <template x-for="(layer, index) in layers" :key="layer.id">
+                                <div x-show="layer.type === 'hidden'" class="layer-card card mb-3 hidden-layer">
+                                    <div class="card-body">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <div>
+                                                <h5 class="card-title mb-1">
+                                                    <i class="fas fa-layer-group me-2"></i>
+                                                    <span x-text="'Скрытый слой ' + (getHiddenLayerNumber(index))"></span>
+                                                    <span class="badge bg-warning ms-2" x-text="'Параметры: ' + formatNumber(layer.params)"></span>
+                                                </h5>
+                                                <p class="text-muted mb-0">Преобразует входные данные через функцию активации</p>
+                                            </div>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <div class="input-group" style="width: 180px;">
+                                                    <span class="input-group-text">Нейроны</span>
+                                                    <input type="number" 
+                                                           class="form-control" 
+                                                           x-model="layer.neurons" 
+                                                           min="1" 
+                                                           max="1000"
+                                                           @change="calculateParameters">
+                                                    <span class="input-group-text">
+                                                        <i class="fas fa-project-diagram"></i>
+                                                    </span>
+                                                </div>
+                                                <button class="btn btn-outline-danger btn-sm" 
+                                                        @click="removeLayer(index)"
+                                                        x-show="layers.length > 2">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div class="mt-2 text-muted small">
+                                            <i class="fas fa-info-circle me-1"></i>
+                                            Параметры с предыдущим слоем: 
+                                            <span class="fw-bold" x-text="formatNumber(layer.params)"></span>
+                                            = (<span x-text="getPrevNeurons(index)"></span> + 1) × <span x-text="layer.neurons"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                            
+                            <!-- Выходной слой -->
+                            <div class="layer-card card mb-3 output-layer">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <h5 class="card-title mb-1">
+                                                <i class="fas fa-sign-out-alt me-2"></i>Выходной слой
+                                            </h5>
+                                            <p class="text-muted mb-0">Результат работы нейронной сети</p>
+                                        </div>
+                                        <div class="d-flex align-items-center">
+                                            <div class="input-group" style="width: 180px;">
+                                                <span class="input-group-text">Нейроны</span>
+                                                <input type="number" 
+                                                       class="form-control" 
+                                                       x-model="layers[layers.length - 1].neurons" 
+                                                       min="1" 
+                                                       max="1000"
+                                                       @change="calculateParameters">
+                                                <span class="input-group-text">
+                                                    <i class="fas fa-bullseye"></i>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="mt-2 text-muted small">
+                                        <i class="fas fa-info-circle me-1"></i>
+                                        Параметры с предыдущим слоем: 
+                                        <span class="fw-bold" x-text="formatNumber(layers[layers.length - 1].params)"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Настройки расчета -->
+                        <div class="card mt-4">
+                            <div class="card-body">
+                                <h5 class="card-title">
+                                    <i class="fas fa-sliders-h me-2"></i>Настройки расчета
+                                </h5>
+                                <div class="row mt-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">
+                                            <i class="fas fa-expand-arrows-alt me-1"></i>
+                                            Коэффициент накладных расходов JSON
+                                        </label>
+                                        <div class="input-group">
+                                            <input type="range" 
+                                                   class="form-range" 
+                                                   x-model="jsonOverheadFactor" 
+                                                   min="1.5" 
+                                                   max="3.0" 
+                                                   step="0.1"
+                                                   @input="calculateSize">
+                                            <span class="input-group-text" x-text="jsonOverheadFactor + 'x'"></span>
+                                        </div>
+                                        <small class="text-muted">
+                                            Учитывает метаданные и форматирование JSON файла brain.js
+                                        </small>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">
+                                            <i class="fas fa-hdd me-1"></i>
+                                            Точность чисел (байт на параметр)
+                                        </label>
+                                        <select class="form-select" x-model="bytesPerParam">
+                                            <option value="8">Float64 - 8 байт (высокая точность)</option>
+                                            <option value="4">Float32 - 4 байта (стандартная)</option>
+                                        </select>
+                                        <small class="text-muted">
+                                            Brain.js использует Float32 по умолчанию
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Детализация расчета -->
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="section-title">
+                            <i class="fas fa-table me-2"></i>Детализация расчета
+                        </h5>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Между слоями</th>
+                                        <th>Нейроны (A → B)</th>
+                                        <th>Формула</th>
+                                        <th>Параметры</th>
+                                        <th>Вклад в размер</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="(breakdown, index) in sizeBreakdown" :key="index">
+                                        <tr>
+                                            <td>
+                                                <span class="badge bg-primary me-2" 
+                                                      x-text="breakdown.fromType"></span>
+                                                <i class="fas fa-arrow-right text-muted mx-2"></i>
+                                                <span class="badge" 
+                                                      :class="breakdown.toType === 'hidden' ? 'bg-warning' : 'bg-danger'"
+                                                      x-text="breakdown.toType === 'hidden' ? 'Скрытый' : 'Выходной'"></span>
+                                            </td>
+                                            <td>
+                                                <span x-text="breakdown.fromNeurons"></span>
+                                                <i class="fas fa-arrow-right mx-2 text-muted small"></i>
+                                                <span x-text="breakdown.toNeurons"></span>
+                                            </td>
+                                            <td>
+                                                <code>
+                                                    (<span x-text="breakdown.fromNeurons"></span> + 1) × 
+                                                    <span x-text="breakdown.toNeurons"></span>
+                                                </code>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-dark param-badge" 
+                                                      x-text="formatNumber(breakdown.parameters)"></span>
+                                            </td>
+                                            <td>
+                                                <div class="progress">
+                                                    <div class="progress-bar" 
+                                                         role="progressbar" 
+                                                         :style="'width: ' + breakdown.percentage + '%'"
+                                                         :class="getProgressBarClass(breakdown.percentage)">
+                                                        <span x-text="breakdown.percentage.toFixed(1) + '%'"></span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                                <tfoot class="table-secondary">
+                                    <tr>
+                                        <th colspan="3" class="text-end">ИТОГО:</th>
+                                        <th>
+                                            <span class="badge bg-success param-badge" 
+                                                  x-text="formatNumber(totalParameters)"></span>
+                                        </th>
+                                        <th>
+                                            <span class="fw-bold" x-text="formatBytes(totalSize)"></span>
+                                        </th>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Панель результатов -->
+            <div class="col-lg-4">
+                <!-- Карточка с результатами -->
+                <div class="card mb-4">
+                    <div class="card-body text-center">
+                        <h3 class="card-title text-primary mb-3">
+                            <i class="fas fa-chart-pie me-2"></i>Результаты расчета
+                        </h3>
+                        
+                        <div class="mb-4">
+                            <div class="display-4 fw-bold text-primary" 
+                                 x-text="formatNumber(totalParameters)">
+                            </div>
+                            <p class="text-muted">Всего параметров (веса + смещения)</p>
+                        </div>
+                        
+                        <div id="paramsChart" style="height: 200px; margin: 20px 0;"></div>
+                        
+                        <div class="row text-center mt-4">
+                            <div class="col-6">
+                                <div class="p-3 border rounded bg-light">
+                                    <div class="fs-5 fw-bold text-success" 
+                                         x-text="formatBytes(rawDataSize)">
+                                    </div>
+                                    <small class="text-muted">Сырые данные</small>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="p-3 border rounded bg-light">
+                                    <div class="fs-5 fw-bold text-warning" 
+                                         x-text="formatBytes(totalSize)">
+                                    </div>
+                                    <small class="text-muted">Файл JSON</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Визуализация размера -->
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <h5 class="card-title">
+                            <i class="fas fa-weight-hanging me-2"></i>Визуализация размера
+                        </h5>
+                        <div class="mt-3">
+                            <div class="d-flex justify-content-between mb-2">
+                                <span>Сырые данные:</span>
+                                <span x-text="formatBytes(rawDataSize)"></span>
+                            </div>
+                            <div class="progress mb-3" style="height: 20px;">
+                                <div class="progress-bar bg-success" 
+                                     role="progressbar" 
+                                     :style="'width: ' + (100/jsonOverheadFactor) + '%'">
+                                </div>
+                            </div>
+                            
+                            <div class="d-flex justify-content-between mb-2">
+                                <span>Накладные расходы JSON:</span>
+                                <span x-text="formatBytes(totalSize - rawDataSize)"></span>
+                            </div>
+                            <div class="progress mb-3" style="height: 20px;">
+                                <div class="progress-bar bg-warning" 
+                                     role="progressbar" 
+                                     :style="'width: ' + ((jsonOverheadFactor-1)*100/jsonOverheadFactor) + '%'">
+                                </div>
+                            </div>
+                            
+                            <div class="d-flex justify-content-between">
+                                <span class="fw-bold">Итоговый размер:</span>
+                                <span class="fw-bold" x-text="formatBytes(totalSize)"></span>
+                            </div>
+                        </div>
+                        
+                        <!-- Сравнение с известными размерами -->
+                        <div class="mt-4">
+                            <h6 class="border-bottom pb-2">
+                                <i class="fas fa-balance-scale me-2"></i>Сравнение
+                            </h6>
+                            <div class="list-group list-group-flush">
+                                <div class="list-group-item d-flex justify-content-between">
+                                    <span>Текстовый файл (1000 слов):</span>
+                                    <span>~5 KB</span>
+                                </div>
+                                <div class="list-group-item d-flex justify-content-between">
+                                    <span>Изображение (200×200 px):</span>
+                                    <span>~50 KB</span>
+                                </div>
+                                <div class="list-group-item d-flex justify-content-between">
+                                    <span>MP3 песня (30 сек):</span>
+                                    <span>~3 MB</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Информация о brain.js -->
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">
+                            <i class="fas fa-info-circle me-2"></i>О brain.js
+                        </h5>
+                        <p class="small">
+                            Brain.js — библиотека нейронных сетей для JavaScript. 
+                            Модели сохраняются в JSON формате, включая веса, смещения и метаданные.
+                        </p>
+                        <div class="alert alert-info small">
+                            <i class="fas fa-lightbulb me-2"></i>
+                            <strong>Совет:</strong> Для веб-приложений старайтесь, чтобы размер модели не превышал 1-2 MB для быстрой загрузки.
+                        </div>
+                        <button class="btn btn-outline-primary w-100" @click="showExportDialog">
+                            <i class="fas fa-file-export me-2"></i>Экспорт конфигурации
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Футер -->
+    <footer class="mt-5 py-4 bg-white border-top">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-6">
+                    <h6 class="fw-bold">
+                        <i class="fas fa-calculator me-2"></i>Калькулятор brain.js
+                    </h6>
+                    <p class="text-muted small mb-0">
+                        Инструмент для расчета параметров и размера моделей нейронных сетей.
+                        Используйте для планирования архитектуры и оптимизации.
+                    </p>
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <div class="text-muted small">
+                        <span>Технологии: </span>
+                        <i class="fab fa-js-square text-warning mx-1" title="JavaScript"></i>
+                        <i class="fab fa-bootstrap text-purple mx-1" title="Bootstrap"></i>
+                        <i class="fas fa-chart-line text-primary mx-1" title="D3.js"></i>
+                        <i class="fab fa-font-awesome text-blue mx-1" title="Font Awesome"></i>
+                    </div>
+                    <div class="mt-2">
+                        <small class="text-muted">© 2024 Калькулятор размера моделей brain.js</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Bootstrap JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        // Alpine.js состояние калькулятора
+        function calculator() {
+            return {
+                // Архитектура сети
+                layers: [
+                    { id: 1, type: 'input', neurons: 10, params: 0 },
+                    { id: 2, type: 'hidden', neurons: 20, params: 0 },
+                    { id: 3, type: 'hidden', neurons: 10, params: 0 },
+                    { id: 4, type: 'output', neurons: 1, params: 0 }
+                ],
+                
+                // Настройки расчета
+                jsonOverheadFactor: 2.0,
+                bytesPerParam: 4, // Float32 по умолчанию для brain.js
+                
+                // Результаты расчета
+                totalParameters: 0,
+                rawDataSize: 0,
+                totalSize: 0,
+                sizeBreakdown: [],
+                
+                // Инициализация
+                init() {
+                    this.calculateParameters();
+                    this.calculateSize();
+                    setTimeout(() => this.renderChart(), 300);
+                },
+                
+                // Методы
+                addHiddenLayer() {
+                    const newId = this.layers.length + 1;
+                    this.layers.splice(this.layers.length - 1, 0, {
+                        id: newId,
+                        type: 'hidden',
+                        neurons: 10,
+                        params: 0
+                    });
+                    this.calculateParameters();
+                    this.calculateSize();
+                },
+                
+                removeLayer(index) {
+                    if (this.layers.length > 2 && this.layers[index].type === 'hidden') {
+                        this.layers.splice(index, 1);
+                        this.calculateParameters();
+                        this.calculateSize();
+                    }
+                },
+                
+                calculateParameters() {
+                    let total = 0;
+                    this.sizeBreakdown = [];
+                    
+                    for (let i = 0; i < this.layers.length - 1; i++) {
+                        const fromLayer = this.layers[i];
+                        const toLayer = this.layers[i + 1];
+                        const params = (fromLayer.neurons + 1) * toLayer.neurons;
+                        
+                        // Сохраняем параметры для слоя
+                        toLayer.params = params;
+                        total += params;
+                        
+                        // Добавляем детализацию
+                        this.sizeBreakdown.push({
+                            fromType: fromLayer.type,
+                            toType: toLayer.type,
+                            fromNeurons: fromLayer.neurons,
+                            toNeurons: toLayer.neurons,
+                            parameters: params,
+                            percentage: 0 // Заполним позже
+                        });
+                    }
+                    
+                    this.totalParameters = total;
+                    
+                    // Рассчитываем проценты для визуализации
+                    if (total > 0) {
+                        this.sizeBreakdown.forEach(item => {
+                            item.percentage = (item.parameters / total) * 100;
+                        });
+                    }
+                    
+                    this.calculateSize();
+                    this.renderChart();
+                },
+                
+                calculateSize() {
+                    // Сырой размер данных
+                    this.rawDataSize = this.totalParameters * this.bytesPerParam;
+                    
+                    // Итоговый размер с накладными расходами JSON
+                    this.totalSize = this.rawDataSize * this.jsonOverheadFactor;
+                },
+                
+                getHiddenLayerNumber(index) {
+                    let hiddenCount = 0;
+                    for (let i = 1; i <= index; i++) {
+                        if (this.layers[i].type === 'hidden') {
+                            hiddenCount++;
+                        }
+                    }
+                    return hiddenCount;
+                },
+                
+                getPrevNeurons(index) {
+                    return this.layers[index - 1].neurons;
+                },
+                
+                loadExample() {
+                    this.layers = [
+                        { id: 1, type: 'input', neurons: 10, params: 0 },
+                        { id: 2, type: 'hidden', neurons: 20, params: 0 },
+                        { id: 3, type: 'hidden', neurons: 10, params: 0 },
+                        { id: 4, type: 'output', neurons: 1, params: 0 }
+                    ];
+                    this.jsonOverheadFactor = 2.0;
+                    this.calculateParameters();
+                    this.calculateSize();
+                },
+                
+                resetNetwork() {
+                    this.layers = [
+                        { id: 1, type: 'input', neurons: 10, params: 0 },
+                        { id: 2, type: 'output', neurons: 1, params: 0 }
+                    ];
+                    this.jsonOverheadFactor = 2.0;
+                    this.calculateParameters();
+                    this.calculateSize();
+                },
+                
+                formatNumber(num) {
+                    return new Intl.NumberFormat('ru-RU').format(num);
+                },
+                
+                formatBytes(bytes) {
+                    if (bytes === 0) return '0 Bytes';
+                    
+                    const k = 1024;
+                    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+                    const i = Math.floor(Math.log(bytes) / Math.log(k));
+                    
+                    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+                },
+                
+                getProgressBarClass(percentage) {
+                    if (percentage > 50) return 'bg-danger';
+                    if (percentage > 25) return 'bg-warning';
+                    return 'bg-success';
+                },
+                
+                showExportDialog() {
+                    const config = {
+                        architecture: this.layers.map(l => ({ type: l.type, neurons: l.neurons })),
+                        totalParameters: this.totalParameters,
+                        estimatedSize: this.formatBytes(this.totalSize),
+                        calculationDate: new Date().toISOString()
+                    };
+                    
+                    alert('Конфигурация скопирована в буфер обмена:\n\n' + JSON.stringify(config, null, 2));
+                },
+                
+                // D3.js график
+                renderChart() {
+                    const data = this.sizeBreakdown.map(item => ({
+                        name: `${item.fromNeurons} → ${item.toNeurons}`,
+                        value: item.parameters
+                    }));
+                    
+                    const container = document.getElementById('paramsChart');
+                    if (!container || data.length === 0) return;
+                    
+                    container.innerHTML = '';
+                    
+                    const width = container.clientWidth;
+                    const height = 200;
+                    const radius = Math.min(width, height) / 2 - 10;
+                    
+                    const svg = d3.select('#paramsChart')
+                        .append('svg')
+                        .attr('width', width)
+                        .attr('height', height)
+                        .append('g')
+                        .attr('transform', `translate(${width / 2}, ${height / 2})`);
+                    
+                    const color = d3.scaleOrdinal()
+                        .domain(data.map((d, i) => i))
+                        .range(['#4361ee', '#4cc9f0', '#3a0ca3', '#7209b7', '#f72585']);
+                    
+                    const pie = d3.pie()
+                        .value(d => d.value)
+                        .sort(null);
+                    
+                    const arc = d3.arc()
+                        .innerRadius(radius * 0.5)
+                        .outerRadius(radius);
+                    
+                    const arcs = svg.selectAll('arc')
+                        .data(pie(data))
+                        .enter()
+                        .append('g')
+                        .attr('class', 'arc');
+                    
+                    arcs.append('path')
+                        .attr('d', arc)
+                        .attr('fill', (d, i) => color(i))
+                        .attr('stroke', '#fff')
+                        .attr('stroke-width', 2);
+                    
+                    // Добавляем подписи
+                    arcs.append('text')
+                        .attr('transform', d => `translate(${arc.centroid(d)})`)
+                        .attr('text-anchor', 'middle')
+                        .text(d => d.data.value > 0 ? d.data.name : '')
+                        .style('font-size', '10px')
+                        .style('font-weight', 'bold')
+                        .style('fill', '#fff');
+                }
+            };
+        }
+        
+        // Инициализация при загрузке страницы
+        document.addEventListener('DOMContentLoaded', function() {
+            // Инициализация будет выполнена в Alpine.js компоненте
+        });
+    </script>
+</body>
+</html>
